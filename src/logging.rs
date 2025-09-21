@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use colored::*;
 use once_cell::sync::Lazy;
 use parking_lot::RwLock;
@@ -9,7 +8,7 @@ use tracing::{Level, Subscriber};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, Layer};
 
 /// Default date time format
-const DEFAULT_DATETIME_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.3f UTC";
+const DEFAULT_DATETIME_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.3f";
 
 /// Default colors for log levels
 const DEFAULT_COLORS: &str = "DEBUG=cyan,INFO=green,WARN=yellow,ERROR=red";
@@ -150,10 +149,10 @@ impl CustomFormatter {
     }
 
     pub fn format(&self, level: &Level, module: &str, message: &str, thread_name: &str) -> String {
-        let now: DateTime<Utc> = Utc::now();
+        let now: chrono::DateTime<chrono::Local> = chrono::Local::now();
         let timestamp = now.format(&self.datetime_format).to_string();
 
-        let level_str = self.level_formats.get(level)
+        let level_str: String = self.level_formats.get(level)
             .cloned()
             .unwrap_or_else(|| level.to_string());
 

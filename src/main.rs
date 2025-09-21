@@ -1,15 +1,11 @@
-use std::net::SocketAddr;
-
 mod logging;
 mod handlers;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Initialize custom logging
-    logging::init_logging()?;
+    logging::init_logging()?; // initialize custom logging
 
-    // Create the application router
-    let app = apt::create_app();
+    let app = apt::create_app(); // create the application router
 
     // Get the port from environment variable or use default
     let port = std::env::var("SERVER_PORT")
@@ -17,9 +13,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .parse::<u16>()
         .expect("SERVER_PORT must be a valid number");
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
 
-    println!("🚀 Server starting on http://{}", addr);
+    tracing::info!("🚀 Server starting on http://{}", addr);
 
     // Start the server
     let listener = tokio::net::TcpListener::bind(addr).await?;
