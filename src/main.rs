@@ -1,6 +1,4 @@
 use std::net::SocketAddr;
-use tower::ServiceBuilder;
-use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
 mod logging;
 mod handlers;
@@ -11,12 +9,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     logging::init_logging()?;
 
     // Create the application router
-    let app = axum::Router::new()
-        .route("/set-log-level", axum::routing::put(handlers::set_log_level))
-        .layer(ServiceBuilder::new()
-            .layer(TraceLayer::new_for_http())
-            .layer(CorsLayer::permissive())
-        );
+    let app = apt::create_app();
 
     // Get the port from environment variable or use default
     let port = std::env::var("SERVER_PORT")

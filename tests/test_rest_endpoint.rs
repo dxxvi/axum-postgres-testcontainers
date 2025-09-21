@@ -12,7 +12,7 @@ async fn setup_test_server() -> (String, task::JoinHandle<()>) {
 
     // Start the server in a background task
     let server_handle = task::spawn(async move {
-        let app = create_app().await;
+        let app = create_app();
         axum::serve(listener, app).await.unwrap();
     });
 

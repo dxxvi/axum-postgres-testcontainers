@@ -9,7 +9,7 @@ use tower::ServiceBuilder;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
 /// Create the application router for testing
-pub async fn create_app() -> axum::Router {
+pub fn create_app() -> axum::Router {
     axum::Router::new()
         .route("/set-log-level", axum::routing::put(handlers::set_log_level))
         .layer(ServiceBuilder::new()
