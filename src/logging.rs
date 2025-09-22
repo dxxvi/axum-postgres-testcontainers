@@ -1,11 +1,10 @@
 use colored::*;
-use once_cell::sync::Lazy;
-use parking_lot::RwLock;
 use std::collections::HashMap;
+use std::sync::{LazyLock, RwLock};
 use std::env;
 use std::sync::Arc;
 use tracing::{Level, Subscriber};
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, Layer};
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 /// Default date time format
 const DEFAULT_DATETIME_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.3f";
@@ -17,8 +16,8 @@ const DEFAULT_COLORS: &str = "DEBUG=cyan,INFO=green,WARN=yellow,ERROR=red";
 const DEFAULT_LEVEL_FORMAT: &str = "DEBUG=DEBUG,INFO=INFO,WARN=WARN,ERROR=ERROR";
 
 /// Global state for module-specific log levels
-static MODULE_LOG_LEVELS: Lazy<Arc<RwLock<HashMap<String, Level>>>> =
-    Lazy::new(|| Arc::new(RwLock::new(HashMap::new())));
+static MODULE_LOG_LEVELS: LazyLock<Arc<RwLock<HashMap<String, Level>>>> =
+    LazyLock::new(|| Arc::new(RwLock::new(HashMap::new())));
 
 /// Get the date time format from environment variable or use default
 pub fn get_datetime_format() -> String {
@@ -122,13 +121,13 @@ pub fn get_level_formats() -> HashMap<Level, String> {
 
 /// Get the log level for a specific module
 pub fn get_module_log_level(module: &str) -> Level {
-    let levels = MODULE_LOG_LEVELS.read();
+    let levels = MODULE_LOG_LEVELS.read().expect("RwLock poisoned");
     levels.get(module).cloned().unwrap_or(Level::INFO)
 }
 
 /// Set the log level for a specific module
 pub fn set_module_log_level(module: String, level: Level) {
-    let mut levels = MODULE_LOG_LEVELS.write();
+    let mut levels = MODULE_LOG_LEVELS.write().expect("RwLock poisoned");
     levels.insert(module, level);
 }
 
@@ -222,7 +221,7 @@ impl ModuleFilterLayer {
     }
 }
 
-impl<S> Layer<S> for ModuleFilterLayer
+impl<S> tracing_subscriber::Layer<S> for ModuleFilterLayer
 where
     S: Subscriber,
 {
