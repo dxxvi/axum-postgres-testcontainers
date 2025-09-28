@@ -1,5 +1,5 @@
-use apt::{set_module_log_level, init_logging};
-use tracing::{trace, debug, info, warn, error, Level};
+use apt::{init_logging, set_module_log_level};
+use tracing::{Level, debug, error, info, trace, warn};
 
 #[tokio::test]
 async fn test_logging_demo() {

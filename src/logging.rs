@@ -1,8 +1,8 @@
 use colored::*;
 use std::collections::HashMap;
-use std::sync::{LazyLock, RwLock};
 use std::env;
 use std::sync::Arc;
+use std::sync::{LazyLock, RwLock};
 use tracing::{Level, Subscriber};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -21,14 +21,12 @@ static MODULE_LOG_LEVELS: LazyLock<Arc<RwLock<HashMap<String, Level>>>> =
 
 /// Get the date time format from environment variable or use default
 pub fn get_datetime_format() -> String {
-    env::var("LOG_DATETIME_FORMAT")
-        .unwrap_or_else(|_| DEFAULT_DATETIME_FORMAT.to_string())
+    env::var("LOG_DATETIME_FORMAT").unwrap_or_else(|_| DEFAULT_DATETIME_FORMAT.to_string())
 }
 
 /// Get the color configuration from environment variable or use default
 pub fn get_level_colors() -> HashMap<Level, Color> {
-    let colors_str = env::var("LOG_LEVEL_COLORS")
-        .unwrap_or_else(|_| DEFAULT_COLORS.to_string());
+    let colors_str = env::var("LOG_LEVEL_COLORS").unwrap_or_else(|_| DEFAULT_COLORS.to_string());
 
     let mut colors = HashMap::new();
     for color_mapping in colors_str.split(',') {
@@ -84,8 +82,8 @@ pub fn get_level_colors() -> HashMap<Level, Color> {
 
 /// Get the level format configuration from environment variable or use default
 pub fn get_level_formats() -> HashMap<Level, String> {
-    let format_str = env::var("LOG_LEVEL_FORMAT")
-        .unwrap_or_else(|_| DEFAULT_LEVEL_FORMAT.to_string());
+    let format_str =
+        env::var("LOG_LEVEL_FORMAT").unwrap_or_else(|_| DEFAULT_LEVEL_FORMAT.to_string());
 
     let mut formats = HashMap::new();
     for format_mapping in format_str.split(',') {
@@ -151,12 +149,13 @@ impl CustomFormatter {
         let now: chrono::DateTime<chrono::Local> = chrono::Local::now();
         let timestamp = now.format(&self.datetime_format).to_string();
 
-        let level_str: String = self.level_formats.get(level)
+        let level_str: String = self
+            .level_formats
+            .get(level)
             .cloned()
             .unwrap_or_else(|| level.to_string());
 
-        let color = self.level_colors.get(level)
-            .unwrap_or(&Color::White);
+        let color = self.level_colors.get(level).unwrap_or(&Color::White);
 
         let colored_level = match color {
             Color::Black => level_str.black(),
@@ -199,11 +198,7 @@ impl CustomFormatter {
 
         format!(
             "{} {} [{}] {} - {}",
-            timestamp,
-            colored_level,
-            thread_name,
-            module,
-            message
+            timestamp, colored_level, thread_name, module, message
         )
     }
 }
@@ -250,12 +245,9 @@ where
             let mut visitor = MessageVisitor::new(&mut message);
             event.record(&mut visitor);
 
-            let formatted = self.formatter.format(
-                metadata.level(),
-                module,
-                &message,
-                &thread_name,
-            );
+            let formatted = self
+                .formatter
+                .format(metadata.level(), module, &message, &thread_name);
 
             println!("{}", formatted);
         }

@@ -38,12 +38,9 @@ async fn test_set_log_level_endpoint_success() {
 
     assert_eq!(response.status(), 200);
 
-    let response_text = response
-        .text()
-        .await
-        .expect("Failed to get response text");
-    let response_body: Value = serde_json::from_str(&response_text)
-        .expect("Failed to parse response JSON");
+    let response_text = response.text().await.expect("Failed to get response text");
+    let response_body: Value =
+        serde_json::from_str(&response_text).expect("Failed to parse response JSON");
 
     assert_eq!(response_body["success"], true);
     assert_eq!(response_body["module"], "test_module");
@@ -62,12 +59,9 @@ async fn test_set_log_level_endpoint_success() {
 
     assert_eq!(response.status(), 200);
 
-    let response_text = response
-        .text()
-        .await
-        .expect("Failed to get response text");
-    let response_body: Value = serde_json::from_str(&response_text)
-        .expect("Failed to parse response JSON");
+    let response_text = response.text().await.expect("Failed to get response text");
+    let response_body: Value =
+        serde_json::from_str(&response_text).expect("Failed to parse response JSON");
 
     assert_eq!(response_body["success"], true);
     assert_eq!(response_body["module"], "test_module");
@@ -96,15 +90,17 @@ async fn test_set_log_level_endpoint_validation_errors() {
 
     assert_eq!(response.status(), 400);
 
-    let response_text = response
-        .text()
-        .await
-        .expect("Failed to get response text");
-    let response_body: Value = serde_json::from_str(&response_text)
-        .expect("Failed to parse response JSON");
+    let response_text = response.text().await.expect("Failed to get response text");
+    let response_body: Value =
+        serde_json::from_str(&response_text).expect("Failed to parse response JSON");
 
     assert_eq!(response_body["success"], false);
-    assert!(response_body["error"].as_str().unwrap().contains("Validation error"));
+    assert!(
+        response_body["error"]
+            .as_str()
+            .unwrap()
+            .contains("Validation error")
+    );
 
     println!("✅ Successfully tested validation error for empty module name");
 
@@ -118,15 +114,17 @@ async fn test_set_log_level_endpoint_validation_errors() {
 
     assert_eq!(response.status(), 400);
 
-    let response_text = response
-        .text()
-        .await
-        .expect("Failed to get response text");
-    let response_body: Value = serde_json::from_str(&response_text)
-        .expect("Failed to parse response JSON");
+    let response_text = response.text().await.expect("Failed to get response text");
+    let response_body: Value =
+        serde_json::from_str(&response_text).expect("Failed to parse response JSON");
 
     assert_eq!(response_body["success"], false);
-    assert!(response_body["error"].as_str().unwrap().contains("Invalid log level"));
+    assert!(
+        response_body["error"]
+            .as_str()
+            .unwrap()
+            .contains("Invalid log level")
+    );
 
     println!("✅ Successfully tested validation error for invalid log level");
 
@@ -158,12 +156,9 @@ async fn test_set_log_level_endpoint_different_modules() {
 
         assert_eq!(response.status(), 200);
 
-        let response_text = response
-            .text()
-            .await
-            .expect("Failed to get response text");
-        let response_body: Value = serde_json::from_str(&response_text)
-            .expect("Failed to parse response JSON");
+        let response_text = response.text().await.expect("Failed to get response text");
+        let response_body: Value =
+            serde_json::from_str(&response_text).expect("Failed to parse response JSON");
 
         assert_eq!(response_body["success"], true);
         assert_eq!(response_body["module"], module);

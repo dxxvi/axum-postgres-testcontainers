@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use tracing::Level;
 use validator::Validate;
 
-use crate::logging::{set_module_log_level, get_module_log_level};
+use crate::logging::{get_module_log_level, set_module_log_level};
 
 #[derive(Debug, Deserialize, Validate, Serialize)]
 pub struct SetLogLevelRequest {
