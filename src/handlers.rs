@@ -34,6 +34,29 @@ pub struct ErrorResponse {
     pub error: String,
 }
 
+#[derive(Debug, Deserialize, Validate, Serialize)]
+pub struct CreatePersonRequest {
+    #[validate(length(min = 1, message = "Name cannot be empty"))]
+    pub name: String,
+
+    #[validate(custom(
+        function = "validate_datetime_string",
+        message = "Invalid datetime format. Use format: YYYY-MM-DDTHH:MM:SS"
+    ))]
+    pub special_datetime: Option<String>,
+
+    pub male: Option<bool>,
+
+    pub purchase_count: Option<i32>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CreatePersonResponse {
+    pub success: bool,
+    pub message: String,
+    pub id: String,
+}
+
 /// Convert string to tracing::Level
 fn parse_log_level(level_str: &str) -> Result<tracing::Level, String> {
     match level_str.to_uppercase().as_str() {
@@ -57,6 +80,14 @@ fn level_to_string(level: tracing::Level) -> String {
         tracing::Level::INFO => "INFO".to_string(),
         tracing::Level::WARN => "WARN".to_string(),
         tracing::Level::ERROR => "ERROR".to_string(),
+    }
+}
+
+/// Validate datetime string format
+fn validate_datetime_string(datetime_str: &str) -> Result<(), validator::ValidationError> {
+    match chrono::NaiveDateTime::parse_from_str(datetime_str, "%Y-%m-%dT%H:%M:%S") {
+        Ok(_) => Ok(()),
+        Err(_) => Err(validator::ValidationError::new("Invalid datetime format")),
     }
 }
 
@@ -128,6 +159,122 @@ pub async fn get_all_people(
         Err(e) => {
             tracing::error!("Database error while finding all people: {}", e);
             eprintln!("Database error while finding all people: {}", e);
+            Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse {
+                    success: false,
+                    error: "Internal server error".to_string(),
+                }),
+            ))
+        }
+    }
+}
+
+/// Handler for POST /people
+pub async fn create_person(
+    State(person_repository): State<repositories::PersonRepository>,
+    axum::extract::Json(payload): axum::extract::Json<CreatePersonRequest>,
+) -> Result<Json<CreatePersonResponse>, (StatusCode, Json<ErrorResponse>)> {
+    tracing::info!("Creating new person with name: {}", payload.name);
+
+    // Validate the request
+    if let Err(validation_errors) = payload.validate() {
+        tracing::warn!("Validation errors: {}", validation_errors);
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                success: false,
+                error: format!("Validation error: {}", validation_errors),
+            }),
+        ));
+    }
+
+    // Additional manual validation for purchase_count
+    if let Some(count) = payload.purchase_count {
+        if count <= 0 {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    success: false,
+                    error: "Validation error: Purchase count must be a positive integer"
+                        .to_string(),
+                }),
+            ));
+        }
+        if count > i16::MAX as i32 {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    success: false,
+                    error: format!(
+                        "Validation error: Purchase count too large: maximum allowed is {}",
+                        i16::MAX
+                    ),
+                }),
+            ));
+        }
+    }
+
+    // Convert datetime string to NaiveDateTime if provided
+    let special_datetime = match payload.special_datetime {
+        Some(datetime_str) => {
+            match chrono::NaiveDateTime::parse_from_str(&datetime_str, "%Y-%m-%dT%H:%M:%S") {
+                Ok(datetime) => Some(datetime),
+                Err(e) => {
+                    tracing::warn!("Error parsing datetime: {}", e);
+                    return Err((
+                        StatusCode::BAD_REQUEST,
+                        Json(ErrorResponse {
+                            success: false,
+                            error: format!("Invalid datetime format: {}", e),
+                        }),
+                    ));
+                }
+            }
+        }
+        None => None,
+    };
+
+    // Convert purchase_count from i32 to i16 if provided
+    let purchase_count = match payload.purchase_count {
+        Some(count) => {
+            if count > i16::MAX as i32 {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(ErrorResponse {
+                        success: false,
+                        error: format!("Purchase count too large: maximum allowed is {}", i16::MAX),
+                    }),
+                ));
+            }
+            Some(count as i16)
+        }
+        None => None,
+    };
+
+    // Create new Person instance
+    let mut person = models::Person {
+        id: None, // Will be set by the database
+        name: payload.name,
+        special_datetime,
+        male: payload.male,
+        purchase_count,
+    };
+
+    // Save to database
+    match person_repository.save(&mut person).await {
+        Ok(_) => {
+            let person_id = person.id.unwrap().to_string();
+            tracing::info!("Successfully created person with id: {}", person_id);
+
+            Ok(Json(CreatePersonResponse {
+                success: true,
+                message: "Person created successfully".to_string(),
+                id: person_id,
+            }))
+        }
+        Err(e) => {
+            tracing::error!("Database error while saving person: {}", e);
             Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(ErrorResponse {
