@@ -17,7 +17,7 @@ impl PersonRepository {
     pub async fn find_by_id(&self, id: Uuid) -> Result<Option<Person>> {
         sqlx::query_as!(
             Person,
-            "SELECT id, name, special_datetime, male, purchase_count FROM person WHERE id = $1",
+            "SELECT id, name, special_datetime, male, purchase_count FROM PERSON WHERE id = $1",
             id
         )
         .fetch_optional(&self.pool)
@@ -28,7 +28,7 @@ impl PersonRepository {
     pub async fn find_all(&self) -> Result<Vec<Person>> {
         sqlx::query_as!(
             Person,
-            "SELECT id, name, special_datetime, male, purchase_count FROM person ORDER BY name"
+            "SELECT id, name, special_datetime, male, purchase_count FROM PERSON ORDER BY name"
         )
         .fetch_all(&self.pool)
         .await
@@ -40,7 +40,7 @@ impl PersonRepository {
             Some(id) => {
                 // Update existing person
                 sqlx::query!(
-                    "UPDATE person SET name = $2, special_datetime = $3, male = $4, purchase_count = $5 WHERE id = $1",
+                    "UPDATE PERSON SET name = $2, special_datetime = $3, male = $4, purchase_count = $5 WHERE id = $1",
                     id,
                     person.name,
                     person.special_datetime,
@@ -53,7 +53,7 @@ impl PersonRepository {
             None => {
                 // Insert new person
                 let id = sqlx::query!(
-                    "INSERT INTO person (name, special_datetime, male, purchase_count) VALUES ($1, $2, $3, $4) RETURNING id",
+                    "INSERT INTO PERSON (name, special_datetime, male, purchase_count) VALUES ($1, $2, $3, $4) RETURNING id",
                     person.name,
                     person.special_datetime,
                     person.male,
@@ -71,7 +71,7 @@ impl PersonRepository {
 
     /// Delete a person by ID
     pub async fn delete_by_id(&self, id: Uuid) -> Result<bool> {
-        let result = sqlx::query!("DELETE FROM person WHERE id = $1", id)
+        let result = sqlx::query!("DELETE FROM PERSON WHERE id = $1", id)
             .execute(&self.pool)
             .await?;
 

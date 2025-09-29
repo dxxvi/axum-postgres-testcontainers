@@ -113,6 +113,32 @@ pub async fn set_log_level(
     }))
 }
 
+/// Handler for GET /people
+pub async fn get_all_people(
+    State(person_repository): State<repositories::PersonRepository>,
+) -> Result<Json<Vec<models::Person>>, (StatusCode, Json<ErrorResponse>)> {
+    tracing::info!("Getting all people");
+
+    // Call PersonRepository::find_all
+    match person_repository.find_all().await {
+        Ok(people) => {
+            tracing::info!("Found {} people", people.len());
+            Ok(Json(people))
+        }
+        Err(e) => {
+            tracing::error!("Database error while finding all people: {}", e);
+            eprintln!("Database error while finding all people: {}", e);
+            Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse {
+                    success: false,
+                    error: "Internal server error".to_string(),
+                }),
+            ))
+        }
+    }
+}
+
 /// Handler for GET /people/{id}
 pub async fn get_person_by_id(
     Path(id_str): Path<String>,

@@ -51,6 +51,10 @@ pub async fn create_app(pool: PgPool) -> axum::Router {
             axum::routing::put(handlers::set_log_level),
         )
         .route(
+            "/people",
+            axum::routing::get(handlers::get_all_people),
+        )
+        .route(
             "/people/{id}",
             axum::routing::get(handlers::get_person_by_id),
         )
