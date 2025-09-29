@@ -1,11 +1,8 @@
 use axum::{extract::Query, http::StatusCode, response::Json};
 use serde::{Deserialize, Serialize};
-use tracing::Level;
 use validator::Validate;
 
-use crate::logging::{get_module_log_level, set_module_log_level};
-
-#[derive(Debug, Deserialize, Validate, Serialize)]
+#[derive(Debug, Deserialize, validator::Validate, Serialize)]
 pub struct SetLogLevelRequest {
     #[validate(length(min = 1, message = "Module name cannot be empty"))]
     pub module: String,
@@ -30,27 +27,28 @@ pub struct ErrorResponse {
 }
 
 /// Convert string to tracing::Level
-fn parse_log_level(level_str: &str) -> Result<Level, String> {
+fn parse_log_level(level_str: &str) -> Result<tracing::Level, String> {
     match level_str.to_uppercase().as_str() {
-        "DEBUG" => Ok(Level::DEBUG),
-        "INFO" => Ok(Level::INFO),
-        "WARN" => Ok(Level::WARN),
-        "ERROR" => Ok(Level::ERROR),
+        "TRACE" => Ok(tracing::Level::TRACE),
+        "DEBUG" => Ok(tracing::Level::DEBUG),
+        "INFO" => Ok(tracing::Level::INFO),
+        "WARN" => Ok(tracing::Level::WARN),
+        "ERROR" => Ok(tracing::Level::ERROR),
         _ => Err(format!(
-            "Invalid log level: {}. Valid levels are: DEBUG, INFO, WARN, ERROR",
+            "Invalid log level: {}. Valid levels are: TRACE, DEBUG, INFO, WARN, ERROR",
             level_str
         )),
     }
 }
 
 /// Convert tracing::Level to string
-fn level_to_string(level: Level) -> String {
+fn level_to_string(level: tracing::Level) -> String {
     match level {
-        Level::TRACE => "TRACE".to_string(),
-        Level::DEBUG => "DEBUG".to_string(),
-        Level::INFO => "INFO".to_string(),
-        Level::WARN => "WARN".to_string(),
-        Level::ERROR => "ERROR".to_string(),
+        tracing::Level::TRACE => "TRACE".to_string(),
+        tracing::Level::DEBUG => "DEBUG".to_string(),
+        tracing::Level::INFO => "INFO".to_string(),
+        tracing::Level::WARN => "WARN".to_string(),
+        tracing::Level::ERROR => "ERROR".to_string(),
     }
 }
 
@@ -58,8 +56,15 @@ fn level_to_string(level: Level) -> String {
 pub async fn set_log_level(
     Query(params): Query<SetLogLevelRequest>,
 ) -> Result<Json<SetLogLevelResponse>, (StatusCode, Json<ErrorResponse>)> {
+    tracing::info!(
+        "Changing the log level of module {} to {}",
+        params.module,
+        params.level
+    );
+
     // Validate the request
     if let Err(validation_errors) = params.validate() {
+        tracing::warn!("Validation errors: {}", validation_errors);
         return Err((
             StatusCode::BAD_REQUEST,
             Json(ErrorResponse {
@@ -73,6 +78,7 @@ pub async fn set_log_level(
     let new_level = match parse_log_level(&params.level) {
         Ok(level) => level,
         Err(error) => {
+            tracing::warn!("Error parsing log level: {}", error);
             return Err((
                 StatusCode::BAD_REQUEST,
                 Json(ErrorResponse {
@@ -84,10 +90,10 @@ pub async fn set_log_level(
     };
 
     // Get the previous level
-    let previous_level = get_module_log_level(&params.module);
+    let previous_level = crate::logging::get_module_log_level(&params.module);
 
     // Set the new log level
-    set_module_log_level(params.module.clone(), new_level);
+    crate::logging::set_module_log_level(params.module.clone(), new_level);
 
     // Return success response
     Ok(Json(SetLogLevelResponse {

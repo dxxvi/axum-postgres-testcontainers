@@ -154,6 +154,7 @@ impl CustomFormatter {
             .get(level)
             .cloned()
             .unwrap_or_else(|| level.to_string());
+        let level_str = Self::adjust_string_length(level_str.as_str(), 5);
 
         let color = self.level_colors.get(level).unwrap_or(&Color::White);
 
@@ -198,8 +199,22 @@ impl CustomFormatter {
 
         format!(
             "{} {} [{}] {} - {}",
-            timestamp, colored_level, thread_name, module, message
+            timestamp,
+            colored_level,
+            Self::adjust_string_length(thread_name, 19),
+            Self::adjust_string_length(module, 27),
+            message
         )
+    }
+
+    fn adjust_string_length(s: &str, target_len: usize) -> String {
+        if s.len() < target_len {
+            format!("{: <width$}", s, width = target_len)
+        } else if s.len() > target_len {
+            format!("{}...", &s[..(target_len - 3)])
+        } else {
+            s.to_string()
+        }
     }
 }
 
