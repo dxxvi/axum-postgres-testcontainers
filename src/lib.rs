@@ -2,6 +2,7 @@ pub mod handlers;
 pub mod logging;
 pub mod models;
 pub mod repositories;
+pub mod services;
 
 // Re-export specific functions needed for testing
 pub use logging::{get_module_log_level, init_logging, set_module_log_level};

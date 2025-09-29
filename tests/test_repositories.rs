@@ -1,5 +1,6 @@
 use apt::models::{Book, Person, PurchasePrimaryKey};
 use apt::repositories::{BookRepository, PersonRepository, PurchaseRepository};
+use apt::services::{PurchaseData, PurchaseService};
 use sqlx::PgPool;
 use std::str::FromStr;
 use testcontainers::ImageExt;
@@ -382,5 +383,197 @@ async fn test_repository_integration() {
         remaining_purchases.len(),
         1,
         "Should find exactly 1 purchase after deletion"
+    );
+}
+
+#[tokio::test]
+async fn test_purchase_service() {
+    let (pool, _container) = setup_test_db().await;
+    let person_repo = PersonRepository::new(pool.clone());
+    let book_repo = BookRepository::new(pool.clone());
+    let purchase_repo = PurchaseRepository::new(pool.clone());
+    let purchase_service = PurchaseService::new(
+        person_repo.clone(),
+        book_repo.clone(),
+        purchase_repo.clone(),
+    );
+
+    // Create test person with initial purchase_count of 0
+    let mut person = Person {
+        id: None,
+        name: "Purchase Test Person".to_string(),
+        special_datetime: None,
+        male: Some(true),
+        purchase_count: Some(0),
+    };
+    person_repo
+        .save(&mut person)
+        .await
+        .expect("Failed to save person");
+    let person_id = person.id.unwrap();
+
+    // Create test book
+    let mut book = Book {
+        id: None,
+        title: "Purchase Test Book".to_string(),
+        price: Some(sqlx::types::BigDecimal::from_str("15.99").unwrap()),
+    };
+    book_repo
+        .save(&mut book)
+        .await
+        .expect("Failed to save book");
+    let book_id = book.id.unwrap();
+
+    // Test purchase data
+    let purchase_data = PurchaseData {
+        person_id,
+        book_id,
+        volume: 3,
+        amount: sqlx::types::BigDecimal::from_str("47.97").unwrap(),
+    };
+
+    // Execute purchase
+    let created_purchase = purchase_service
+        .purchase(purchase_data)
+        .await
+        .expect("Failed to execute purchase");
+
+    // Validate the created purchase
+    assert_eq!(created_purchase.person_id, person_id);
+    assert_eq!(created_purchase.book_id, book_id);
+    assert_eq!(created_purchase.volume, 3);
+    assert_eq!(
+        created_purchase.amount,
+        sqlx::types::BigDecimal::from_str("47.97").unwrap()
+    );
+
+    // Validate that person's purchase_count was incremented
+    let updated_person = person_repo
+        .find_by_id(person_id)
+        .await
+        .expect("Failed to find updated person")
+        .expect("Person should exist");
+    assert_eq!(updated_person.purchase_count, Some(3));
+
+    // Test purchase with null initial purchase_count (should treat as 0)
+    let mut person2 = Person {
+        id: None,
+        name: "Null Count Person".to_string(),
+        special_datetime: None,
+        male: None,
+        purchase_count: None, // This should be treated as 0
+    };
+    person_repo
+        .save(&mut person2)
+        .await
+        .expect("Failed to save person with null count");
+    let person2_id = person2.id.unwrap();
+
+    let purchase_data2 = PurchaseData {
+        person_id: person2_id,
+        book_id,
+        volume: 2,
+        amount: sqlx::types::BigDecimal::from_str("31.98").unwrap(),
+    };
+
+    let created_purchase2 = purchase_service
+        .purchase(purchase_data2)
+        .await
+        .expect("Failed to execute purchase with null initial count");
+
+    // Validate the second purchase
+    assert_eq!(created_purchase2.person_id, person2_id);
+    assert_eq!(created_purchase2.book_id, book_id);
+    assert_eq!(created_purchase2.volume, 2);
+
+    // Validate that null count was treated as 0 and incremented to 2
+    let updated_person2 = person_repo
+        .find_by_id(person2_id)
+        .await
+        .expect("Failed to find updated person 2")
+        .expect("Person 2 should exist");
+    assert_eq!(updated_person2.purchase_count, Some(2));
+
+    // Test that we can find the purchases using the repository
+    let found_purchase = purchase_repo
+        .find_by_id(&created_purchase.id)
+        .await
+        .expect("Failed to find created purchase");
+    assert!(
+        found_purchase.is_some(),
+        "Purchase should be found in repository"
+    );
+
+    let found_purchase2 = purchase_repo
+        .find_by_id(&created_purchase2.id)
+        .await
+        .expect("Failed to find second created purchase");
+    assert!(
+        found_purchase2.is_some(),
+        "Second purchase should be found in repository"
+    );
+
+    // Test that all purchases are returned
+    let all_purchases = purchase_repo
+        .find_all()
+        .await
+        .expect("Failed to find all purchases");
+    assert!(all_purchases.len() >= 2, "Should find at least 2 purchases");
+}
+
+#[tokio::test]
+async fn test_purchase_service_validation() {
+    let (pool, _container) = setup_test_db().await;
+    let person_repo = PersonRepository::new(pool.clone());
+    let book_repo = BookRepository::new(pool.clone());
+    let purchase_repo = PurchaseRepository::new(pool.clone());
+    let purchase_service = PurchaseService::new(
+        person_repo.clone(),
+        book_repo.clone(),
+        purchase_repo.clone(),
+    );
+
+    // Create test book for validation tests
+    let mut book = Book {
+        id: None,
+        title: "Validation Test Book".to_string(),
+        price: Some(sqlx::types::BigDecimal::from_str("10.00").unwrap()),
+    };
+
+    let book_repo = BookRepository::new(pool.clone());
+    book_repo
+        .save(&mut book)
+        .await
+        .expect("Failed to save book");
+    let book_id = book.id.unwrap();
+
+    // Test purchase with non-existent person (should fail)
+    let invalid_purchase_data = PurchaseData {
+        person_id: uuid::Uuid::nil(), // Non-existent person ID
+        book_id,
+        volume: 1,
+        amount: sqlx::types::BigDecimal::from_str("10.00").unwrap(),
+    };
+
+    let result = purchase_service.purchase(invalid_purchase_data).await;
+
+    assert!(
+        result.is_err(),
+        "Purchase with non-existent person should fail"
+    );
+
+    // Test purchase with non-existent book (should fail)
+    let invalid_purchase_data2 = PurchaseData {
+        person_id: uuid::Uuid::nil(), // Non-existent person ID
+        book_id: uuid::Uuid::nil(),   // Non-existent book ID
+        volume: 1,
+        amount: sqlx::types::BigDecimal::from_str("10.00").unwrap(),
+    };
+
+    let result2 = purchase_service.purchase(invalid_purchase_data2).await;
+
+    assert!(
+        result2.is_err(),
+        "Purchase with non-existent book should fail"
     );
 }

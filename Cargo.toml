@@ -17,6 +17,7 @@ tracing-subscriber = { version = "0.3.20", features = ["env-filter", "json"] }
 uuid = { version = "1.18.1", features = ["serde"] }
 validator = { version = "0.20.0", features = ["derive"] }
 colored = "3.0.0"
+async-trait = "0.1.83"
 
 [dev-dependencies]
 reqwest = "0.12.23"
