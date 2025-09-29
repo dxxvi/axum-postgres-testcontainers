@@ -1,6 +1,14 @@
-use axum::{extract::Query, http::StatusCode, response::Json};
+use axum::{
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::Json,
+};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 use validator::Validate;
+
+use crate::models;
+use crate::repositories;
 
 #[derive(Debug, Deserialize, validator::Validate, Serialize)]
 pub struct SetLogLevelRequest {
@@ -103,4 +111,55 @@ pub async fn set_log_level(
         previous_level: level_to_string(previous_level),
         new_level: level_to_string(new_level),
     }))
+}
+
+/// Handler for GET /people/{id}
+pub async fn get_person_by_id(
+    Path(id_str): Path<String>,
+    State(person_repository): State<repositories::PersonRepository>,
+) -> Result<Json<models::Person>, (StatusCode, Json<ErrorResponse>)> {
+    tracing::info!("Getting person with id: {}", id_str);
+
+    // Try to parse the id as a UUID
+    let id = match Uuid::parse_str(&id_str) {
+        Ok(uuid) => uuid,
+        Err(_) => {
+            tracing::warn!("Invalid UUID format: {}", id_str);
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    success: false,
+                    error: format!("Invalid UUID format: {}", id_str),
+                }),
+            ));
+        }
+    };
+
+    // Call PersonRepository::find_by_id
+    match person_repository.find_by_id(id).await {
+        Ok(Some(person)) => {
+            tracing::info!("Found person: {}", person.name);
+            Ok(Json(person))
+        }
+        Ok(None) => {
+            tracing::info!("No person found with id: {}", id_str);
+            Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse {
+                    success: false,
+                    error: "Person not found".to_string(),
+                }),
+            ))
+        }
+        Err(e) => {
+            tracing::error!("Database error while finding person: {}", e);
+            Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse {
+                    success: false,
+                    error: "Internal server error".to_string(),
+                }),
+            ))
+        }
+    }
 }

@@ -1,8 +1,49 @@
 use apt::create_app;
 use reqwest::Client;
 use serde_json::Value;
+use sqlx::PgPool;
+use testcontainers::ImageExt;
+use testcontainers::runners::AsyncRunner;
 use tokio::net::TcpListener;
 use tokio::task;
+
+async fn setup_test_db() -> (
+    PgPool,
+    testcontainers::ContainerAsync<testcontainers_modules::postgres::Postgres>,
+) {
+    // Start PostgreSQL container with specific image
+    let container = testcontainers_modules::postgres::Postgres::default()
+        .with_tag("alpine")
+        .start()
+        .await
+        .expect("Failed to start PostgreSQL container");
+
+    // Get connection details
+    let host = container
+        .get_host()
+        .await
+        .expect("Failed to get container host");
+    let port = container
+        .get_host_port_ipv4(5432)
+        .await
+        .expect("Failed to get container port");
+
+    // Create database URL
+    let database_url = format!("postgres://postgres:postgres@{host}:{port}/postgres");
+
+    // Create connection pool
+    let pool = PgPool::connect(&database_url)
+        .await
+        .expect("Failed to create pool");
+
+    // Run migrations
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("Failed to run migrations");
+
+    (pool, container)
+}
 
 async fn setup_test_server() -> (String, task::JoinHandle<()>) {
     // Find an available port
@@ -10,9 +51,12 @@ async fn setup_test_server() -> (String, task::JoinHandle<()>) {
     let addr = listener.local_addr().unwrap();
     let port = addr.port();
 
+    // Create database pool for testing
+    let (pool, _container) = setup_test_db().await;
+
     // Start the server in a background task
     let server_handle = task::spawn(async move {
-        let app = create_app();
+        let app = create_app(pool).await;
         axum::serve(listener, app).await.unwrap();
     });
 

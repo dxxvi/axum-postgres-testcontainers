@@ -3,6 +3,7 @@ use sqlx::{PgPool, Result};
 use uuid::Uuid;
 
 /// Repository for Person entity operations
+#[derive(Clone)]
 pub struct PersonRepository {
     pool: PgPool,
 }
@@ -79,6 +80,7 @@ impl PersonRepository {
 }
 
 /// Repository for Book entity operations
+#[derive(Clone)]
 pub struct BookRepository {
     pool: PgPool,
 }
@@ -144,6 +146,7 @@ impl BookRepository {
 }
 
 /// Repository for Purchase entity operations
+#[derive(Clone)]
 pub struct PurchaseRepository {
     pool: PgPool,
 }
