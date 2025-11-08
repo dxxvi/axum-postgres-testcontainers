@@ -1,8 +1,6 @@
-use apt::logging;
-
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    logging::init_logging()?; // initialize custom logging
+    apt::logging::init_logging()?; // initialize custom logging
 
     // Create database connection pool
     let database_url =
